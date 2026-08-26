@@ -56,6 +56,9 @@ opencode 在 WSL 终端里启动（`losophy@DESKTOP-xx:~/skynet-mcp$` 这类提�
 模型会调用 `skynet_list`、`skynet_mem` 等工具（工具名 = `skynet_` + 工具名），
 返回 skynet 的真实输出就代表整条链路通了。也可以显式指定：`use the skynet tools to list all services`。
 
+> 覆盖全部 32 个工具的可复制测试提示词见同目录 `mcp-test-prompts.md`，
+> 按 A（只读全局）→ B（只读单服务）→ C（启动/操作）→ D（危险）顺序测试。
+
 ### 3. 后端直连验证（跳过 opencode）
 
 如果上面都不通，先在 WSL 里确认 MCP 进程本身能连上 skynet：

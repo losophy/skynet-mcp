@@ -152,6 +152,9 @@ opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动直�
 
 ## 开发与测试
 
+> 通过 opencode 端到端测试全部 32 个 `skynet_*` 工具的可复制提示词见
+> `examples/mcp-test-prompts.md`；下面是开发者侧的单元/冒烟测试。
+
 ```bash
 # 单元测试
 python -m pytest tests/ -v
