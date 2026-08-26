@@ -95,8 +95,10 @@ skynet debug console 连接参数：
 
 ## 接入 opencode
 
-先按上文**独立启动 MCP 服务器**，再在项目根目录 `opencode.json`（或全局
-`~/.config/opencode/opencode.json`）里用 `type: "remote"` 连接：
+先按上文**独立启动 MCP 服务器**，再用 `type: "remote"` 连接。**配置要写在 opencode 运行
+的那一侧**——opencode 只读自己进程侧的全局配置 `~/.config/opencode/opencode.json` +
+当前目录项目级 `opencode.json`；Windows 侧启动的 opencode 看不到 WSL 里的配置
+（表现为 `opencode mcp list` 显示 `No MCP servers configured`）。
 
 ```json
 {
@@ -111,10 +113,18 @@ skynet debug console 连接参数：
 }
 ```
 
-- opencode 跑在哪一侧，`url` 就用哪一侧能访问的地址：WSL 内启动直接用
-  `http://127.0.0.1:8765/mcp`；Windows 侧启动经 WSL2 localhost 转发也能访问同一地址
+- **WSL 内启动 opencode**：写 WSL 的项目根 `opencode.json`（本仓库已带）或全局
+  `~/.config/opencode/opencode.json`
+- **Windows 侧启动 opencode**（PowerShell / Desktop）：写 Windows 全局
+  `C:\Users\Admin\.config\opencode\opencode.json`（已有内容如 `instructions` 时合并保留）
+  或启动目录的项目级 `opencode.json`。`url` 仍用 `http://127.0.0.1:8765/mcp`——WSL2
+  localhost 转发会把 Windows 侧 `127.0.0.1:8765` 直通到 WSL 里监听的 MCP 进程，
+  **无需改 MCP 监听地址**
 - **MCP 服务器需独立启动**（手动或进程管理器托管），opencode 不再自动拉起子进程；
   服务器未启动时 opencode 会显示连接失败
+- 局域网/公网访问需把 MCP 重启为 `--http-host 0.0.0.0`——但服务器**无鉴权**且有
+  `kill` / `inject` / `raw_command` 等危险命令，只建议走 SSH 隧道
+  （`ssh -L 8765:127.0.0.1:8765 user@remote`）或加 Bearer Token 鉴权，勿直接暴露公网
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见
