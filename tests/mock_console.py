@@ -123,8 +123,8 @@ class MockSkynetConsole:
 
 if __name__ == "__main__":
     mock = MockSkynetConsole()
-    print(f"Mock skynet console listening on {mock.host}:{mock.port}")
-    print(f"Try: python scripts/smoke_test.py --port {mock.port}")
+    print(f"Mock skynet console listening on {mock.host}:{mock.port}", flush=True)
+    print(f"Try: python scripts/smoke_test.py --port {mock.port}", flush=True)
     try:
         while True:
             time.sleep(1)
