@@ -44,22 +44,19 @@ skynet-mcp/
 └── scripts/smoke_test.py
 ```
 
-## 安装（WSL / Linux，与 skynet 同机）
+## 安装（Linux，与 skynet 同机）
 
 ```bash
-# 1. 进入 WSL（示例发行版 Ubuntu）
-wsl -d Ubuntu
+# 1. 获取代码（git clone，或拷贝已有目录到 ~/skynet-mcp）
+mkdir -p ~/skynet-mcp && cp -r <代码路径>/* ~/skynet-mcp/
 
-# 2. 拷贝代码（或 git clone 到 ~/skynet-mcp）
-mkdir -p ~/skynet-mcp && cp -r /mnt/d/AgentProjects/skynet-mcp/* ~/skynet-mcp/
-
-# 3. 创建 venv 并安装依赖（python3 需 >= 3.10）
+# 2. 创建 venv 并安装依赖（python3 需 >= 3.10）
 cd ~/skynet-mcp
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e .
 
-# 4. 验证
+# 3. 验证
 .venv/bin/python scripts/smoke_test.py --port 8000
 ```
 
@@ -81,25 +78,8 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 
 ## 接入 opencode
 
-在项目根目录放 `opencode.json`（或写入全局配置 `~/.config/opencode/opencode.json`），
-用 wsl.exe 桥接到 WSL 内的 MCP 进程：
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "skynet": {
-        "type": "local",
-        "command": ["wsl", "-d", "Ubuntu", "--", "/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-        "environment": { "SKYNET_CONSOLE_PORT": "8000" }
-      }
-    }
-  }
-}
-```
-
-如果 opencode 本身就跑在 WSL 里，去掉 `wsl -d Ubuntu --` 桥接，直接用 WSL 内的 venv：
+opencode 与 MCP 跑在同一台 Linux 上（skynet 也在本机）。在项目根目录放 `opencode.json`
+（或写入全局配置 `~/.config/opencode/opencode.json`），直接用 venv 里的 python 启动 MCP：
 
 ```json
 {
@@ -120,11 +100,10 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 
 ## 部署方式
 
-1. **WSL/Linux 内直连（推荐）**：MCP 与 skynet 同机，直连 `127.0.0.1:<port>`，零转发
-2. **Windows + WSL2 转发**：WSL2 默认 localhost 转发已把 WSL 的 127.0.0.1 映射到 Windows，
-   可直接连；若失效：`netsh interface portproxy add v4tov4 listenport=8000 connectport=8000 connectaddress=<wsl_ip>`
-3. **Windows + SSH 隧道（远端生产机）**：`ssh -L 8000:127.0.0.1:8000 user@remote`，MCP 连本地 8000
-   即可。**切勿把 debug console 端口直接暴露到公网**
+1. **Linux 内直连（推荐）**：opencode 与 skynet 同机，直连 `127.0.0.1:<port>`，零转发
+2. **SSH 隧道（远端生产机）**：opencode 与 skynet 不同机时，
+   `ssh -L 8000:127.0.0.1:8000 user@remote`，opencode 连本地 8000 即可。
+   **切勿把 debug console 端口直接暴露到公网**
 
 ## 工具清单（32 个）
 
@@ -167,7 +146,7 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 ## 开发与测试
 
 ```bash
-# 单元测试（Windows 上使用托管 Python venv）
+# 单元测试
 python -m pytest tests/ -v
 
 # 冒烟测试（先起 mock console）

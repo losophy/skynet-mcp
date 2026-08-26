@@ -5,7 +5,6 @@
       "skynet": {
         "type": "local",
         "command": [
-          "wsl", "-d", "Ubuntu", "--",
           "/home/losophy/skynet-mcp/.venv/bin/python",
           "/home/losophy/skynet-mcp/skynet_mcp/main.py"
         ],
