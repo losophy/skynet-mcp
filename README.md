@@ -1,7 +1,7 @@
 # skynet-mcp
 
 把 skynet 游戏服务器框架的 [DebugConsole](https://github.com/cloudwu/skynet/wiki/DebugConsole)
-调试命令封装成 MCP（Model Context Protocol）工具，让 coding agent（Claude Code / Cursor 等）
+调试命令封装成 MCP（Model Context Protocol）工具，让 coding agent（如 opencode）
 通过**自然语言**直接驱动 skynet 调试控制台——不用再记 `list` / `mem` / `call` / `inject` 这些命令。
 
 ```
@@ -40,7 +40,7 @@ skynet-mcp/
 │   ├── parser.py        # 裸文本响应解析（去 Welcome/CMD 标记）
 │   └── tools.py         # 32 个工具定义
 ├── tests/               # mock console + 单元测试
-├── examples/            # Cursor / Claude Code 集成示例
+├── examples/            # opencode 集成示例
 └── scripts/smoke_test.py
 ```
 
@@ -65,7 +65,7 @@ python3 -m venv .venv
 
 ## 启动
 
-MCP 服务器以 **stdio** 方式运行，由 coding agent 客户端进程拉起，无需手动启动。
+MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，无需手动启动。
 连接参数：
 
 | 参数 | 环境变量 | 默认值 |
@@ -79,29 +79,44 @@ MCP 服务器以 **stdio** 方式运行，由 coding agent 客户端进程拉起
 .venv/bin/python -m skynet_mcp.main --port 8000
 ```
 
-## 接入 coding agent
+## 接入 opencode
 
-### Claude Code（Windows 侧，经 wsl.exe 桥接）
-
-```bash
-claude mcp add skynet -- wsl -d Ubuntu -- /home/losophy/skynet-mcp/.venv/bin/python /home/losophy/skynet-mcp/skynet_mcp/main.py
-```
-
-### Cursor / 其他支持 mcp.json 的客户端
+在项目根目录放 `opencode.json`（或写入全局配置 `~/.config/opencode/opencode.json`），
+用 wsl.exe 桥接到 WSL 内的 MCP 进程：
 
 ```json
 {
-  "mcpServers": {
-    "skynet": {
-      "command": "wsl",
-      "args": ["-d", "Ubuntu", "--", "/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-      "env": { "SKYNET_CONSOLE_PORT": "8000" }
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "skynet": {
+        "type": "local",
+        "command": ["wsl", "-d", "Ubuntu", "--", "/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
+        "environment": { "SKYNET_CONSOLE_PORT": "8000" }
+      }
     }
   }
 }
 ```
 
-详见 `examples/claude-mcp-add.md`。
+如果 opencode 本身就跑在 WSL 里，去掉 `wsl -d Ubuntu --` 桥接，直接用 WSL 内的 venv：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "skynet": {
+        "type": "local",
+        "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
+        "environment": { "SKYNET_CONSOLE_PORT": "8000" }
+      }
+    }
+  }
+}
+```
+
+改完重启 opencode（或在 `/mcp` 面板里重新加载）即可生效。详见 `examples/opencode-mcp.md`。
 
 ## 部署方式
 
