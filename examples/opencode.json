@@ -4,13 +4,12 @@
     "skynet": {
       "type": "local",
       "command": [
+        "wsl", "-d", "Ubuntu", "--",
         "/home/losophy/skynet-mcp/.venv/bin/python",
-        "/home/losophy/skynet-mcp/skynet_mcp/main.py"
+        "/home/losophy/skynet-mcp/skynet_mcp/main.py",
+        "--port", "8000"
       ],
-      "enabled": true,
-      "environment": {
-        "SKYNET_CONSOLE_PORT": "8000"
-      }
+      "enabled": true
     }
   }
 }

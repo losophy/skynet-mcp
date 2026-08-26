@@ -78,8 +78,10 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 
 ## 接入 opencode
 
-opencode 与 MCP 跑在同一台 Linux 上（skynet 也在本机）。在项目根目录放 `opencode.json`
-（或写入全局配置 `~/.config/opencode/opencode.json`），直接用 venv 里的 python 启动 MCP：
+按 opencode 的运行环境选择配置（本仓库开发机是 Windows 侧 npm 全局装的 opencode-ai）：
+
+**opencode 在 Windows 侧**（PowerShell 里启动）——command 需经 `wsl.exe` 桥接进 WSL，
+MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`：
 
 ```json
 {
@@ -87,13 +89,31 @@ opencode 与 MCP 跑在同一台 Linux 上（skynet 也在本机）。在项目�
   "mcp": {
     "skynet": {
       "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-      "enabled": true,
-      "environment": { "SKYNET_CONSOLE_PORT": "8000" }
+      "command": ["wsl", "-d", "Ubuntu", "--", "/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
+      "enabled": true
     }
   }
 }
 ```
+
+**opencode 跑在 WSL/Linux 内**——直接用 WSL 内 venv，去掉 wsl.exe 桥接：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "skynet": {
+      "type": "local",
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
+      "enabled": true
+    }
+  }
+}
+```
+
+判断方法：`where.exe opencode` 输出 `opencode.cmd` 即在 Windows 侧；WSL 里
+`which opencode` 能找到才是在 Linux 内。**opencode 在 Windows 侧时如果 command 用
+Linux 路径，MCP 必然启动失败（failed）**。
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见

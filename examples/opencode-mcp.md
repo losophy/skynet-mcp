@@ -1,9 +1,15 @@
-# 接入 opencode（Linux 内直连）
+# 接入 opencode（MCP 跑在 WSL/Linux 内）
 
-前提：已在 Linux 上装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
-opencode 与 MCP 跑在同一台 Linux 上，直连 `127.0.0.1:8000`，无需任何转发。
+前提：已在 WSL 内装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
 
-## 方式一：项目级 opencode.json（推荐，随仓库走）
+> **先确认你的 opencode 跑在哪**：
+> - **Windows 侧**（`npm i -g opencode-ai` 装的、在 PowerShell 里启动）→ 用下面的 **wsl.exe 桥接**配置
+> - **Linux/WSL 内**（在 WSL 终端里启动）→ 直接用 WSL 内路径，见「方式三」
+>
+> 判断方法：`where.exe opencode`（Windows）输出 `C:\Users\...\opencode.cmd` 即在 Windows 侧；
+> 在 WSL 终端里 `which opencode` 能找到才是在 Linux 内。
+
+## 方式一：项目级 opencode.json（推荐，opencode 在 Windows 侧）
 
 把 `examples/opencode.json` 复制到项目根目录，或直接写 `opencode.json`：
 
@@ -13,29 +19,48 @@ opencode 与 MCP 跑在同一台 Linux 上，直连 `127.0.0.1:8000`，无需任
   "mcp": {
     "skynet": {
       "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-      "enabled": true,
-      "environment": { "SKYNET_CONSOLE_PORT": "8000" }
+      "command": [
+        "wsl", "-d", "Ubuntu", "--",
+        "/home/losophy/skynet-mcp/.venv/bin/python",
+        "/home/losophy/skynet-mcp/skynet_mcp/main.py",
+        "--port", "8000"
+      ],
+      "enabled": true
     }
   }
 }
 ```
 
-> 注意：`mcp` 下直接放服务器名（`skynet`），**没有 `servers` 嵌套层**；
-> `enabled` 必填。若你的 opencode 升级后报配置无效，请以 `opencode --version`
-> 对应的 schema 为准（新版为 `mcp.servers.<名字>` 结构）。
-
-如需自定义端口，改 `environment` 里的 `SKYNET_CONSOLE_PORT` 即可。
+- `wsl -d Ubuntu --`：从 Windows 侧把命令桥接进 WSL 执行（MCP 进程实际跑在 WSL 里，与 skynet 同机，直连 `127.0.0.1:8000`）
+- `--port 8000`：显式传参，不依赖环境变量跨 WSL 传递；如需自定义端口改这里
+- 如果 `-d Ubuntu` 与你的发行版名不符，先 `wsl -l -v` 确认
 
 ## 方式二：全局配置（所有项目生效）
 
-写入 `~/.config/opencode/opencode.json`，内容同上。
+写入 Windows 的 `%USERPROFILE%\.config\opencode\opencode.json`（或 Linux 的 `~/.config/opencode/opencode.json`），内容同上。
+
+## 方式三：opencode 本身就跑在 WSL/Linux 内
+
+直接用 WSL 内的 venv python，不需要 wsl.exe：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "skynet": {
+      "type": "local",
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
+      "enabled": true
+    }
+  }
+}
+```
 
 ## 在 opencode 里测试 MCP
 
 ### 1. 确认连接状态
 
-改完配置后**重启 opencode**（或在对话里输入 `/mcp` 重新加载），然后二选一确认：
+改完配置后**重启 opencode**，然后二选一确认：
 
 - **TUI 内**：在对话输入框输入 `/mcp`，看 `skynet` 是否显示**已连接**；会话侧边栏也会
   显示 MCP 状态（绿点=已连接，红点=连接失败）
@@ -56,7 +81,7 @@ opencode 与 MCP 跑在同一台 Linux 上，直连 `127.0.0.1:8000`，无需任
 
 ### 3. 后端直连验证（跳过 opencode）
 
-如果上面都不通，先在 Linux 侧确认 MCP 进程本身能连上 skynet：
+如果上面都不通，先在 WSL 里确认 MCP 进程本身能连上 skynet：
 
 ```bash
 # 冒烟测试（连真实 skynet，默认 8000 端口）
@@ -68,16 +93,12 @@ printf 'POST / HTTP/1.0\r\nContent-Length: 4\r\n\r\nlist' | nc 127.0.0.1 8000
 
 ### 排障：连接失败（✗ failed / 工具调不通）
 
+- **opencode 在 Windows 侧、command 却用 Linux 路径**（最常见）：Windows 无法 spawn
+  `/home/...` 这类路径，必然 failed。改用方式一的 `wsl -d Ubuntu --` 桥接。
+  判断：`where.exe opencode` 输出 `opencode.cmd` 就是在 Windows 侧。
+- **wsl 发行版名不对**：`wsl -l -v` 查看实际名称，把 `-d Ubuntu` 换掉。
 - **skynet 没起 / 端口不对**：确认 skynet 启动脚本里有
-  `skynet.newservice("debug_console", 8000)`，且与 `SKYNET_CONSOLE_PORT` 一致
-- **command 路径不对**：确认 `ls /home/losophy/skynet-mcp/.venv/bin/python` 存在；
-  换机器部署时记得同步改路径
-- **超时**：MCP 拉取工具默认 5 秒超时，可在 server 配置里显式加 `"timeout": 5000`（毫秒）
-- 需要更详细诊断可执行 `opencode mcp debug` 查看连接与工具信息
-
-## 常见问题
-
-- **连接被拒绝**：确认 skynet 启动脚本里有 `skynet.newservice("debug_console", 8000)`，且端口一致。
-- **端口不通**：debug console 只监听 127.0.0.1。若 opencode 与 skynet 不在同一台机器，
-  参考 README「部署方式 2」走 SSH 隧道。
-- **路径不一致**：配置里的 `command` 路径是 MCP 所在机器的视角，换机器部署时要同步改。
+  `skynet.newservice("debug_console", 8000)`，且与 `--port` 一致。
+- **venv 路径不存在**：`ls /home/losophy/skynet-mcp/.venv/bin/python` 确认。
+- **超时**：MCP 拉取工具默认 5 秒超时，可在 server 配置里显式加 `"timeout": 5000`（毫秒）。
+- 需要更详细诊断可执行 `opencode mcp debug` 查看连接与工具信息。
