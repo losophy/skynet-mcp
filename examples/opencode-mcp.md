@@ -1,8 +1,8 @@
-# 接入 opencode（Windows 侧，经 wsl.exe 桥接）
+# 接入 opencode（Linux 内直连）
 
-前提：已在 WSL 内装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
-opencode 在 Windows 侧运行（npm 全局安装），MCP 进程经 `wsl.exe` 桥接跑在 WSL 里，
-与 skynet 同机，直连 `127.0.0.1:8000`，无需端口转发。
+前提：已在 Linux/WSL 上装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
+opencode 在 WSL 终端里启动（`losophy@DESKTOP-xx:~/skynet-mcp$` 这类提示符），与 MCP 跑在
+同一台 Linux 上，直连 `127.0.0.1:8000`，无需任何转发。
 
 ## 方式一：项目级 opencode.json（推荐，随仓库走）
 
@@ -14,27 +14,24 @@ opencode 在 Windows 侧运行（npm 全局安装），MCP 进程经 `wsl.exe` �
   "mcp": {
     "skynet": {
       "type": "local",
-      "command": [
-        "wsl", "-d", "Ubuntu", "--",
-        "/home/losophy/skynet-mcp/.venv/bin/python",
-        "/home/losophy/skynet-mcp/skynet_mcp/main.py",
-        "--port", "8000"
-      ],
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "-m", "skynet_mcp.main", "--port", "8000"],
       "enabled": true
     }
   }
 }
 ```
 
-- `wsl -d Ubuntu --`：Windows 侧的 opencode 通过 wsl.exe 把命令桥接进 WSL 执行。
-  **注意：`command` 里的可执行文件路径是 WSL 内视角**——opencode（Windows 侧）
-  只负责把整条命令交给 wsl.exe，路径不能写成 Windows 能识别的形式。
-- `--port 8000`：显式传参，不依赖环境变量跨 WSL 传递；如需自定义端口改这里
-- 如果 `-d Ubuntu` 与你的发行版名不符，先 `wsl -l -v` 确认
+- `command` 直接是 WSL 内的 venv python——opencode 本身跑在 WSL 里，能直接 spawn 这个路径
+- **必须用 `-m skynet_mcp.main` 启动，不能直接写 `skynet_mcp/main.py` 文件路径**：
+  main.py 里是相对导入（`from . import tools`），作为脚本直接跑会抛
+  `ImportError: attempted relative import` 崩溃退出，opencode 显示 `Connection closed`
+- `--port 8000`：显式传参；如需自定义端口改这里
+- 如果 `mcp` 下直接放服务器名（`skynet`）报配置无效，说明你的 opencode 版本 schema 不同，
+  以 `opencode --version` 对应的结构为准（新版为 `mcp.servers.<名字>` 嵌套）
 
 ## 方式二：全局配置（所有项目生效）
 
-写入 Windows 的 `%USERPROFILE%\.config\opencode\opencode.json`，内容同上。
+写入 `~/.config/opencode/opencode.json`，内容同上。
 
 ## 在 opencode 里测试 MCP
 
@@ -73,11 +70,15 @@ printf 'POST / HTTP/1.0\r\nContent-Length: 4\r\n\r\nlist' | nc 127.0.0.1 8000
 
 ### 排障：连接失败（✗ failed / 工具调不通）
 
-- **command 里直接写了 Linux 路径**（最常见）：opencode 跑在 Windows 侧，spawn 不了
-  `/home/...` 这类路径，MCP 必然 failed。必须用 `wsl -d Ubuntu --` 桥接，
-  且 wsl.exe 后面的路径保持 WSL 视角。判断：`where.exe opencode` 输出 `opencode.cmd`
-  即在 Windows 侧。
-- **wsl 发行版名不对**：`wsl -l -v` 查看实际名称，把 `-d Ubuntu` 换掉。
+- **`Connection closed`（MCP error -32000）**：MCP 进程启动后立刻退出。最常见原因是
+  `command` 里直接写了 `skynet_mcp/main.py` 文件路径——main.py 是相对导入，必须用
+  `-m skynet_mcp.main` 启动（见方式一）。手动验证：跑
+  `/home/losophy/skynet-mcp/.venv/bin/python -m skynet_mcp.main --port 8000`，
+  若抛 `ImportError: attempted relative import` 就是这个原因。
+- **command 里用了 `wsl` 桥接，但 opencode 跑在 WSL 内**：WSL 里没有 `wsl` 这个命令
+  （只有 `/mnt/c/.../wsl.exe`），opencode 会报 `Executable not found in $PATH: "wsl"`。
+  opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动 → 直接用 venv python；
+  Windows 侧启动 → 才需要 `wsl -d Ubuntu --` 桥接。
 - **skynet 没起 / 端口不对**：确认 skynet 启动脚本里有
   `skynet.newservice("debug_console", 8000)`，且与 `--port` 一致。
 - **venv 路径不存在**：`ls /home/losophy/skynet-mcp/.venv/bin/python` 确认。

@@ -4,9 +4,8 @@
     "skynet": {
       "type": "local",
       "command": [
-        "wsl", "-d", "Ubuntu", "--",
         "/home/losophy/skynet-mcp/.venv/bin/python",
-        "/home/losophy/skynet-mcp/skynet_mcp/main.py",
+        "-m", "skynet_mcp.main",
         "--port", "8000"
       ],
       "enabled": true

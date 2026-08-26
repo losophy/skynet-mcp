@@ -78,9 +78,8 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 
 ## 接入 opencode
 
-opencode 在 Windows 侧运行（npm 全局安装），`command` 经 `wsl.exe` 桥接进 WSL——
-MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`。项目根目录 `opencode.json`
-（或全局 `%USERPROFILE%\.config\opencode\opencode.json`）：
+opencode 在 WSL 终端里启动（与 MCP 跑在同一台 Linux 上），项目根目录 `opencode.json`
+（或全局 `~/.config/opencode/opencode.json`），`command` 直接用 WSL 内的 venv python：
 
 ```json
 {
@@ -88,15 +87,18 @@ MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`。项�
   "mcp": {
     "skynet": {
       "type": "local",
-      "command": ["wsl", "-d", "Ubuntu", "--", "/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "-m", "skynet_mcp.main", "--port", "8000"],
       "enabled": true
     }
   }
 }
 ```
 
-注意：`command` 里的路径是 **WSL 内视角**（opencode 只负责把整条命令交给 wsl.exe）。
-如果 command 直接写 Linux 路径，Windows 侧 spawn 会失败，MCP 显示 failed。
+注意：**必须用 `-m skynet_mcp.main` 启动，不要写 `skynet_mcp/main.py` 文件路径**——
+main.py 是相对导入，作为脚本直接跑会崩溃退出（opencode 显示 `Connection closed`）。
+opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动直接写 Linux 路径；
+若从 Windows 侧启动 opencode，才需要在 command 前加 `wsl -d Ubuntu --` 桥接
+（WSL 里没有 `wsl` 命令，桥接只适用于 Windows 侧）。
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见
@@ -104,7 +106,7 @@ MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`。项�
 
 ## 部署方式
 
-1. **WSL/Linux 内直连（推荐）**：MCP 进程（经 wsl.exe 桥接跑在 WSL 里）与 skynet 同机，
+1. **WSL/Linux 内直连（推荐）**：opencode、MCP 进程与 skynet 都在 WSL 内，
    直连 `127.0.0.1:<port>`，零转发
 2. **SSH 隧道（远端生产机）**：MCP 进程与 skynet 不同机时，
    `ssh -L 8000:127.0.0.1:8000 user@remote`，opencode 连本地 8000 即可。
