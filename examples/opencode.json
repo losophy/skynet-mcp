@@ -2,12 +2,8 @@
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "skynet": {
-      "type": "local",
-      "command": [
-        "/home/losophy/skynet-mcp/.venv/bin/python",
-        "-m", "skynet_mcp.main",
-        "--port", "8000"
-      ],
+      "type": "remote",
+      "url": "http://127.0.0.1:8765/mcp",
       "enabled": true
     }
   }

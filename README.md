@@ -62,8 +62,25 @@ python3 -m venv .venv
 
 ## 启动
 
-MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，无需手动启动。
-连接参数：
+MCP 服务器以 **streamable-http** 方式**独立启动**（手动，或交给 systemd / supervisor 等
+进程管理器托管），监听固定端口，由 opencode 等客户端通过 HTTP 远程连接——不再由客户端
+自动拉起子进程。
+
+```bash
+# WSL 内启动，默认监听 127.0.0.1:8765（Windows 侧经 WSL2 localhost 转发访问）
+.venv/bin/python -m skynet_mcp.main
+# 自定义 HTTP 监听端口
+.venv/bin/python -m skynet_mcp.main --http-port 8765
+```
+
+HTTP 监听参数：
+
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| `--http-host` | `127.0.0.1` | HTTP 监听地址 |
+| `--http-port` | `8765` | HTTP 监听端口（与 skynet console 端口区分） |
+
+skynet debug console 连接参数：
 
 | 参数 | 环境变量 | 默认值 |
 |---|---|---|
@@ -71,34 +88,33 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 | `--port` | `SKYNET_CONSOLE_PORT` | `8000` |
 | `--timeout` | `SKYNET_CONSOLE_TIMEOUT` | `30`（秒） |
 
-```bash
-# 手动验证（不连客户端时直接跑会因无 stdin 输入而报 Invalid JSON，属正常现象）
-.venv/bin/python -m skynet_mcp.main --port 8000
-```
+- 端点 URL：`http://127.0.0.1:8765/mcp`（MCP streamable-http 协议），
+  opencode / skynet-mcp-client 等客户端均通过该端点连接
+- 安全：默认绑定 `127.0.0.1` 并开启 DNS rebinding 保护；若需跨机访问，
+  用 `--http-host 0.0.0.0` 并确保网络可信（或走 SSH 隧道），勿暴露公网
 
 ## 接入 opencode
 
-opencode 在 WSL 终端里启动（与 MCP 跑在同一台 Linux 上），项目根目录 `opencode.json`
-（或全局 `~/.config/opencode/opencode.json`），`command` 直接用 WSL 内的 venv python：
+先按上文**独立启动 MCP 服务器**，再在项目根目录 `opencode.json`（或全局
+`~/.config/opencode/opencode.json`）里用 `type: "remote"` 连接：
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "skynet": {
-      "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "-m", "skynet_mcp.main", "--port", "8000"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8765/mcp",
       "enabled": true
     }
   }
 }
 ```
 
-注意：**必须用 `-m skynet_mcp.main` 启动，不要写 `skynet_mcp/main.py` 文件路径**——
-main.py 是相对导入，作为脚本直接跑会崩溃退出（opencode 显示 `Connection closed`）。
-opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动直接写 Linux 路径；
-若从 Windows 侧启动 opencode，才需要在 command 前加 `wsl -d Ubuntu --` 桥接
-（WSL 里没有 `wsl` 命令，桥接只适用于 Windows 侧）。
+- opencode 跑在哪一侧，`url` 就用哪一侧能访问的地址：WSL 内启动直接用
+  `http://127.0.0.1:8765/mcp`；Windows 侧启动经 WSL2 localhost 转发也能访问同一地址
+- **MCP 服务器需独立启动**（手动或进程管理器托管），opencode 不再自动拉起子进程；
+  服务器未启动时 opencode 会显示连接失败
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见

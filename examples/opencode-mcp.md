@@ -1,10 +1,27 @@
-# 接入 opencode（Linux 内直连）
+# 接入 opencode（HTTP 远程连接）
 
 前提：已在 Linux/WSL 上装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
-opencode 在 WSL 终端里启动（`losophy@DESKTOP-xx:~/skynet-mcp$` 这类提示符），与 MCP 跑在
-同一台 Linux 上，直连 `127.0.0.1:8000`，无需任何转发。
+**MCP 服务器需独立启动**（手动或 systemd / supervisor 等进程管理器托管），opencode 通过 HTTP
+远程连接，不再自动拉起子进程。
 
-## 方式一：项目级 opencode.json（推荐，随仓库走）
+## 1. 先启动 MCP 服务器
+
+```bash
+# WSL 内启动，默认监听 127.0.0.1:8765（Windows 侧经 WSL2 localhost 转发访问）
+/home/losophy/skynet-mcp/.venv/bin/python -m skynet_mcp.main
+# 自定义端口：--http-port <端口>
+```
+
+确认端点可达：
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/mcp
+# 返回 4xx/405（缺 MCP 请求头）即代表服务在跑；连接被拒说明没启动
+```
+
+## 2. 配置 opencode（type: remote）
+
+### 方式一：项目级 opencode.json（推荐，随仓库走）
 
 把 `examples/opencode.json` 复制到项目根目录，或直接写 `opencode.json`：
 
@@ -13,23 +30,21 @@ opencode 在 WSL 终端里启动（`losophy@DESKTOP-xx:~/skynet-mcp$` 这类提�
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "skynet": {
-      "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "-m", "skynet_mcp.main", "--port", "8000"],
+      "type": "remote",
+      "url": "http://127.0.0.1:8765/mcp",
       "enabled": true
     }
   }
 }
 ```
 
-- `command` 直接是 WSL 内的 venv python——opencode 本身跑在 WSL 里，能直接 spawn 这个路径
-- **必须用 `-m skynet_mcp.main` 启动，不能直接写 `skynet_mcp/main.py` 文件路径**：
-  main.py 里是相对导入（`from . import tools`），作为脚本直接跑会抛
-  `ImportError: attempted relative import` 崩溃退出，opencode 显示 `Connection closed`
-- `--port 8000`：显式传参；如需自定义端口改这里
+- `url` 指向 MCP 服务器的 streamable-http 端点（与 skynet debug console 的 8000 端口不同）
+- opencode 跑在哪一侧，`url` 就用哪一侧能访问的地址：WSL 内启动直接写
+  `http://127.0.0.1:8765/mcp`；Windows 侧启动经 WSL2 localhost 转发也能访问同一地址
 - 如果 `mcp` 下直接放服务器名（`skynet`）报配置无效，说明你的 opencode 版本 schema 不同，
   以 `opencode --version` 对应的结构为准（新版为 `mcp.servers.<名字>` 嵌套）
 
-## 方式二：全局配置（所有项目生效）
+### 方式二：全局配置（所有项目生效）
 
 写入 `~/.config/opencode/opencode.json`，内容同上。
 
@@ -73,17 +88,13 @@ printf 'POST / HTTP/1.0\r\nContent-Length: 4\r\n\r\nlist' | nc 127.0.0.1 8000
 
 ### 排障：连接失败（✗ failed / 工具调不通）
 
-- **`Connection closed`（MCP error -32000）**：MCP 进程启动后立刻退出。最常见原因是
-  `command` 里直接写了 `skynet_mcp/main.py` 文件路径——main.py 是相对导入，必须用
-  `-m skynet_mcp.main` 启动（见方式一）。手动验证：跑
-  `/home/losophy/skynet-mcp/.venv/bin/python -m skynet_mcp.main --port 8000`，
-  若抛 `ImportError: attempted relative import` 就是这个原因。
-- **command 里用了 `wsl` 桥接，但 opencode 跑在 WSL 内**：WSL 里没有 `wsl` 这个命令
-  （只有 `/mnt/c/.../wsl.exe`），opencode 会报 `Executable not found in $PATH: "wsl"`。
-  opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动 → 直接用 venv python；
-  Windows 侧启动 → 才需要 `wsl -d Ubuntu --` 桥接。
+- **`Connection refused` / `fetch failed`**：MCP 服务器没在运行。先按上文「1. 先启动
+  MCP 服务器」启动进程，`curl http://127.0.0.1:8765/mcp` 确认端点可达，再重启 opencode
+- **`url` 端口写错**：MCP 端点默认 `8765`，与 skynet console 端口（8000）不同；确认启动命令的
+  `--http-port` 与配置里 `url` 的端口一致
 - **skynet 没起 / 端口不对**：确认 skynet 启动脚本里有
-  `skynet.newservice("debug_console", 8000)`，且与 `--port` 一致。
-- **venv 路径不存在**：`ls /home/losophy/skynet-mcp/.venv/bin/python` 确认。
-- **超时**：MCP 拉取工具默认 5 秒超时，可在 server 配置里显式加 `"timeout": 5000`（毫秒）。
-- 需要更详细诊断可执行 `opencode mcp debug` 查看连接与工具信息。
+  `skynet.newservice("debug_console", 8000)`，且 MCP 启动参数 `--port` 与之一致
+- **Windows 侧连不上 WSL**：WSL2 localhost 转发只对监听 `127.0.0.1` 的进程生效，
+  确认 MCP 已在 WSL 内启动；仍不通可改用 `--http-host 0.0.0.0`（注意防火墙与网络可信边界）
+- **超时**：MCP 拉取工具默认 5 秒超时，可在 server 配置里显式加 `"timeout": 5000`（毫秒）
+- 需要更详细诊断可执行 `opencode mcp debug` 查看连接与工具信息
