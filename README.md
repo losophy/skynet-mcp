@@ -102,7 +102,7 @@ opencode 跑在哪一侧，command 就用哪一侧的路径：WSL 内启动直�
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见
-`examples/opencode-mcp.md`。
+`examples/opencode-mcp.md`；覆盖全部 32 个工具的测试提示词见 `examples/mcp-test-prompts.md`。
 
 ## 部署方式
 
