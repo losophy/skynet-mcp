@@ -85,12 +85,11 @@ opencode 与 MCP 跑在同一台 Linux 上（skynet 也在本机）。在项目�
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "servers": {
-      "skynet": {
-        "type": "local",
-        "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-        "environment": { "SKYNET_CONSOLE_PORT": "8000" }
-      }
+    "skynet": {
+      "type": "local",
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
+      "enabled": true,
+      "environment": { "SKYNET_CONSOLE_PORT": "8000" }
     }
   }
 }

@@ -11,16 +11,19 @@ opencode 与 MCP 跑在同一台 Linux 上，直连 `127.0.0.1:8000`，无需任
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "servers": {
-      "skynet": {
-        "type": "local",
-        "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
-        "environment": { "SKYNET_CONSOLE_PORT": "8000" }
-      }
+    "skynet": {
+      "type": "local",
+      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py"],
+      "enabled": true,
+      "environment": { "SKYNET_CONSOLE_PORT": "8000" }
     }
   }
 }
 ```
+
+> 注意：`mcp` 下直接放服务器名（`skynet`），**没有 `servers` 嵌套层**；
+> `enabled` 必填。若你的 opencode 升级后报配置无效，请以 `opencode --version`
+> 对应的 schema 为准（新版为 `mcp.servers.<名字>` 结构）。
 
 如需自定义端口，改 `environment` 里的 `SKYNET_CONSOLE_PORT` 即可。
 
