@@ -78,10 +78,9 @@ MCP 服务器以 **stdio** 方式运行，由 opencode 客户端进程拉起，�
 
 ## 接入 opencode
 
-按 opencode 的运行环境选择配置（本仓库开发机是 Windows 侧 npm 全局装的 opencode-ai）：
-
-**opencode 在 Windows 侧**（PowerShell 里启动）——command 需经 `wsl.exe` 桥接进 WSL，
-MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`：
+opencode 在 Windows 侧运行（npm 全局安装），`command` 经 `wsl.exe` 桥接进 WSL——
+MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`。项目根目录 `opencode.json`
+（或全局 `%USERPROFILE%\.config\opencode\opencode.json`）：
 
 ```json
 {
@@ -96,24 +95,8 @@ MCP 进程实际跑在 WSL 里，与 skynet 同机直连 `127.0.0.1:8000`：
 }
 ```
 
-**opencode 跑在 WSL/Linux 内**——直接用 WSL 内 venv，去掉 wsl.exe 桥接：
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "skynet": {
-      "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
-      "enabled": true
-    }
-  }
-}
-```
-
-判断方法：`where.exe opencode` 输出 `opencode.cmd` 即在 Windows 侧；WSL 里
-`which opencode` 能找到才是在 Linux 内。**opencode 在 Windows 侧时如果 command 用
-Linux 路径，MCP 必然启动失败（failed）**。
+注意：`command` 里的路径是 **WSL 内视角**（opencode 只负责把整条命令交给 wsl.exe）。
+如果 command 直接写 Linux 路径，Windows 侧 spawn 会失败，MCP 显示 failed。
 
 改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
 "用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见
@@ -121,8 +104,9 @@ Linux 路径，MCP 必然启动失败（failed）**。
 
 ## 部署方式
 
-1. **Linux 内直连（推荐）**：opencode 与 skynet 同机，直连 `127.0.0.1:<port>`，零转发
-2. **SSH 隧道（远端生产机）**：opencode 与 skynet 不同机时，
+1. **WSL/Linux 内直连（推荐）**：MCP 进程（经 wsl.exe 桥接跑在 WSL 里）与 skynet 同机，
+   直连 `127.0.0.1:<port>`，零转发
+2. **SSH 隧道（远端生产机）**：MCP 进程与 skynet 不同机时，
    `ssh -L 8000:127.0.0.1:8000 user@remote`，opencode 连本地 8000 即可。
    **切勿把 debug console 端口直接暴露到公网**
 

@@ -1,15 +1,10 @@
-# 接入 opencode（MCP 跑在 WSL/Linux 内）
+# 接入 opencode（Windows 侧，经 wsl.exe 桥接）
 
 前提：已在 WSL 内装好依赖（见 README「安装」），skynet 已启动 debug console（默认 8000 端口）。
+opencode 在 Windows 侧运行（npm 全局安装），MCP 进程经 `wsl.exe` 桥接跑在 WSL 里，
+与 skynet 同机，直连 `127.0.0.1:8000`，无需端口转发。
 
-> **先确认你的 opencode 跑在哪**：
-> - **Windows 侧**（`npm i -g opencode-ai` 装的、在 PowerShell 里启动）→ 用下面的 **wsl.exe 桥接**配置
-> - **Linux/WSL 内**（在 WSL 终端里启动）→ 直接用 WSL 内路径，见「方式三」
->
-> 判断方法：`where.exe opencode`（Windows）输出 `C:\Users\...\opencode.cmd` 即在 Windows 侧；
-> 在 WSL 终端里 `which opencode` 能找到才是在 Linux 内。
-
-## 方式一：项目级 opencode.json（推荐，opencode 在 Windows 侧）
+## 方式一：项目级 opencode.json（推荐，随仓库走）
 
 把 `examples/opencode.json` 复制到项目根目录，或直接写 `opencode.json`：
 
@@ -31,30 +26,15 @@
 }
 ```
 
-- `wsl -d Ubuntu --`：从 Windows 侧把命令桥接进 WSL 执行（MCP 进程实际跑在 WSL 里，与 skynet 同机，直连 `127.0.0.1:8000`）
+- `wsl -d Ubuntu --`：Windows 侧的 opencode 通过 wsl.exe 把命令桥接进 WSL 执行。
+  **注意：`command` 里的可执行文件路径是 WSL 内视角**——opencode（Windows 侧）
+  只负责把整条命令交给 wsl.exe，路径不能写成 Windows 能识别的形式。
 - `--port 8000`：显式传参，不依赖环境变量跨 WSL 传递；如需自定义端口改这里
 - 如果 `-d Ubuntu` 与你的发行版名不符，先 `wsl -l -v` 确认
 
 ## 方式二：全局配置（所有项目生效）
 
-写入 Windows 的 `%USERPROFILE%\.config\opencode\opencode.json`（或 Linux 的 `~/.config/opencode/opencode.json`），内容同上。
-
-## 方式三：opencode 本身就跑在 WSL/Linux 内
-
-直接用 WSL 内的 venv python，不需要 wsl.exe：
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "skynet": {
-      "type": "local",
-      "command": ["/home/losophy/skynet-mcp/.venv/bin/python", "/home/losophy/skynet-mcp/skynet_mcp/main.py", "--port", "8000"],
-      "enabled": true
-    }
-  }
-}
-```
+写入 Windows 的 `%USERPROFILE%\.config\opencode\opencode.json`，内容同上。
 
 ## 在 opencode 里测试 MCP
 
@@ -93,9 +73,10 @@ printf 'POST / HTTP/1.0\r\nContent-Length: 4\r\n\r\nlist' | nc 127.0.0.1 8000
 
 ### 排障：连接失败（✗ failed / 工具调不通）
 
-- **opencode 在 Windows 侧、command 却用 Linux 路径**（最常见）：Windows 无法 spawn
-  `/home/...` 这类路径，必然 failed。改用方式一的 `wsl -d Ubuntu --` 桥接。
-  判断：`where.exe opencode` 输出 `opencode.cmd` 就是在 Windows 侧。
+- **command 里直接写了 Linux 路径**（最常见）：opencode 跑在 Windows 侧，spawn 不了
+  `/home/...` 这类路径，MCP 必然 failed。必须用 `wsl -d Ubuntu --` 桥接，
+  且 wsl.exe 后面的路径保持 WSL 视角。判断：`where.exe opencode` 输出 `opencode.cmd`
+  即在 Windows 侧。
 - **wsl 发行版名不对**：`wsl -l -v` 查看实际名称，把 `-d Ubuntu` 换掉。
 - **skynet 没起 / 端口不对**：确认 skynet 启动脚本里有
   `skynet.newservice("debug_console", 8000)`，且与 `--port` 一致。
