@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skynet-mcp"
+version = "0.1.0"
+description = "MCP server for skynet debug console: let coding agents control skynet via natural language"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "mcp>=1.0,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[project.scripts]
+skynet-mcp = "skynet_mcp.main:main"
+
+[tool.setuptools.packages.find]
+include = ["skynet_mcp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
