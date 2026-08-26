@@ -95,7 +95,9 @@ opencode 与 MCP 跑在同一台 Linux 上（skynet 也在本机）。在项目�
 }
 ```
 
-改完重启 opencode（或在 `/mcp` 面板里重新加载）即可生效。详见 `examples/opencode-mcp.md`。
+改完重启 opencode，在对话里输入 `/mcp` 确认 `skynet` 已连接，然后让它
+"用 skynet 工具列出当前所有服务"即可端到端验证。完整测试与排障步骤见
+`examples/opencode-mcp.md`。
 
 ## 部署方式
 
